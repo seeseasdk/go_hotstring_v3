@@ -17,6 +17,10 @@ func TestTriggerCleanup(t *testing.T) {
 		addEnter     bool
 	}{
 		{"Hangul fa leaves the preceding text alone", "fa", inputModeHangul, false, 2, false},
+		{"Hangul ff retains full Ctrl+Enter cleanup", "ff", inputModeHangul, false, 3, false},
+		{"Hangul ff with numeric trigger still skips Enter", "ff", inputModeHangul, true, 2, false},
+		{"Unknown mode ff stays conservative", "ff", inputModeUnknown, false, 2, false},
+		{"English ff retains existing cleanup", "ff", inputModeNonKoreanLayout, false, 3, true},
 		{"Korean IME in Latin mode", "fa", inputModeKoreanLatin, false, 3, false},
 		{"IME unavailable falls back conservatively", "fa", inputModeUnknown, false, 2, false},
 		{"English fa", "fa", inputModeNonKoreanLayout, false, 3, true},

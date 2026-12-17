@@ -39,9 +39,14 @@ func triggerCleanup(output *models.OutputStuff, mode inputMode) (backspaces int,
 	// Numbers split Hangul composition. If the last Hangul character is
 	// isolated by digits, use the full Ctrl+Enter count just like f5.
 	// The actual visible suffix, when available, still takes precedence.
+	trigger := output.GetTriggerText()
+	// The chart's Hangul fallback for the exact ff shortcut needs all
+	// three Backspaces. The caller still prefers an observed caret suffix
+	// over this fallback, and an unknown IME keeps the conservative count.
+	exactRepeatedRieul := mode == inputModeHangul && trigger == "ff"
 	if output.GetTriggerEndsInLetter() &&
 		(mode == inputModeHangul || mode == inputModeUnknown) &&
-		!isIsolatedHangulDigitTrigger(output.GetTriggerText()) {
+		!isIsolatedHangulDigitTrigger(trigger) && !exactRepeatedRieul {
 		backspaces--
 	}
 	return min(backspaces, 20), false
