@@ -19,10 +19,10 @@ const (
 	emLineFromChar = 0x00C9
 )
 
-// observedLatinTriggerCleanup reads only a bounded portion of the caret's
+// observedTriggerCleanup reads only a bounded portion of the caret's
 // line (or previous line after Enter). It never alters the selection or
 // clipboard, and falls back when the control or the exact suffix is unknown.
-func observedLatinTriggerCleanup(trigger string) (int, bool) {
+func observedTriggerCleanup(trigger string) (int, bool) {
 	if len(trigger) == 0 || len(trigger) > 19 {
 		return 0, false
 	}
@@ -101,7 +101,7 @@ func observedLatinTriggerCleanup(trigger string) (int, bool) {
 	if !ok || read != prefixLen {
 		return 0, false
 	}
-	return confirmedLatinBackspaces(trigger, buf[:read], breakUnits)
+	return confirmedTriggerBackspaces(trigger, buf[:read], breakUnits)
 }
 
 func queryEdit(window uintptr, message, wParam uintptr, lParam unsafe.Pointer) (result int, ok bool) {

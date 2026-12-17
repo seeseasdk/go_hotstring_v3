@@ -49,7 +49,7 @@ func (c *OutputController) Start() {
 
 					deleteCount, addEnter := triggerCleanup(output, inputModeUnknown)
 					if !output.GetSkipTriggerEnter() {
-						if visibleCount, ok := observedLatinTriggerCleanup(output.GetTriggerText()); ok {
+						if visibleCount, ok := observedTriggerCleanup(output.GetTriggerText()); ok {
 							deleteCount, addEnter = visibleCount, false
 							slog.Debug("[TRIGGER CLEANUP] confirmed text at caret", "backspaces", deleteCount)
 						} else {

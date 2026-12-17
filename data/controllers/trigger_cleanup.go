@@ -36,7 +36,12 @@ func triggerCleanup(output *models.OutputStuff, mode inputMode) (backspaces int,
 	// Latin mode. In Latin mode retain the full legacy count; only a letter-
 	// ending Hangul composition can use up Enter without a newline.
 	// If mode detection fails, prefer leaving a character to erasing earlier text.
-	if output.GetTriggerEndsInLetter() && (mode == inputModeHangul || mode == inputModeUnknown) {
+	// Numbers split Hangul composition. If the last Hangul character is
+	// isolated by digits, use the full Ctrl+Enter count just like f5.
+	// The actual visible suffix, when available, still takes precedence.
+	if output.GetTriggerEndsInLetter() &&
+		(mode == inputModeHangul || mode == inputModeUnknown) &&
+		!isIsolatedHangulDigitTrigger(output.GetTriggerText()) {
 		backspaces--
 	}
 	return min(backspaces, 20), false
@@ -70,6 +75,64 @@ func confirmedLatinBackspaces(trigger string, textBeforeCaret []uint16, lineBrea
 		if got != want || want > 0x7f {
 			return 0, false
 		}
+	}
+	count := len(trigger)
+	if lineBreakUnits > 0 {
+		count++
+	}
+	if count > 20 {
+		return 0, false
+	}
+	return count, true
+}
+
+// matchableHangulDigitTrigger only maps isolated Dubeolsik jamo separated by
+// digits. Consecutive letters can compose into syllables and are not guessed.
+func matchableHangulDigitTrigger(trigger string, suffix []uint16) bool {
+	if !isIsolatedHangulDigitTrigger(trigger) || len(suffix) != len(trigger) {
+		return false
+	}
+	keyToJamo := [...]rune{
+		'ㅁ', 'ㅠ', 'ㅊ', 'ㅇ', 'ㄷ', 'ㄹ', 'ㅎ', 'ㅗ', 'ㅑ', 'ㅓ', 'ㅏ', 'ㅣ', 'ㅡ',
+		'ㅜ', 'ㅐ', 'ㅔ', 'ㅂ', 'ㄱ', 'ㄴ', 'ㅅ', 'ㅕ', 'ㅍ', 'ㅈ', 'ㅌ', 'ㅛ', 'ㅋ',
+	}
+	for i := range len(trigger) {
+		want := uint16(trigger[i])
+		if trigger[i] >= 'a' && trigger[i] <= 'z' {
+			want = uint16(keyToJamo[trigger[i]-'a'])
+		}
+		if suffix[i] != want {
+			return false
+		}
+	}
+	return true
+}
+
+func isIsolatedHangulDigitTrigger(trigger string) bool {
+	hasDigit, hasLetter, previousLetter := false, false, false
+	for _, key := range trigger {
+		switch {
+		case key >= '0' && key <= '9':
+			hasDigit, previousLetter = true, false
+		case key >= 'a' && key <= 'z':
+			if previousLetter {
+				return false
+			}
+			hasLetter, previousLetter = true, true
+		default:
+			return false
+		}
+	}
+	return hasDigit && hasLetter
+}
+
+func confirmedTriggerBackspaces(trigger string, textBeforeCaret []uint16, lineBreakUnits int) (int, bool) {
+	if count, ok := confirmedLatinBackspaces(trigger, textBeforeCaret, lineBreakUnits); ok {
+		return count, true
+	}
+	if len(trigger) > len(textBeforeCaret) || lineBreakUnits < 0 || lineBreakUnits > 2 ||
+		!matchableHangulDigitTrigger(trigger, textBeforeCaret[len(textBeforeCaret)-len(trigger):]) {
+		return 0, false
 	}
 	count := len(trigger)
 	if lineBreakUnits > 0 {

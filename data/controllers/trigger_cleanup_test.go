@@ -108,3 +108,47 @@ func TestFollowUpFAWithBothKeysInBuffer(t *testing.T) {
 		t.Fatal("a by itself must not match the fa follow-up")
 	}
 }
+
+func TestMixedHangulFollowUpCleanup(t *testing.T) {
+	for _, buffer := range []string{"f5f", "f6m"} {
+		out := models.NewOutputStuff(len(buffer)+1, "", "", "", nil, "", "", "")
+		out.SetTriggerText(buffer)
+		out.SetTriggerEndsInLetter(true)
+		for _, mode := range []inputMode{inputModeHangul, inputModeUnknown} {
+			got, addEnter := triggerCleanup(out, mode)
+			if got != 4 || addEnter {
+				t.Fatalf("%q mode %v: got (%d, %t), want (4, false)", buffer, mode, got, addEnter)
+			}
+		}
+	}
+}
+
+func TestConfirmedMixedHangulTrigger(t *testing.T) {
+	for _, tc := range []struct {
+		trigger, text    string
+		breakUnits, want int
+	}{
+		{"f5f", "keep ㄹ5ㄹ", 2, 4},
+		{"f6m", "keep ㄹ6ㅡ", 1, 4},
+		{"f6m", "keep ㄹ6ㅡ", 0, 3},
+		{"f6m", "keep ㄹ6ㅁ", 1, 0},
+		{"fa", "keep ㄻ", 0, 0},
+	} {
+		got, ok := confirmedTriggerBackspaces(tc.trigger, utf16.Encode([]rune(tc.text)), tc.breakUnits)
+		if got != tc.want || ok != (tc.want != 0) {
+			t.Errorf("%s: got (%d, %t), want %d", tc.trigger, got, ok, tc.want)
+		}
+	}
+}
+
+func TestFollowUpSixMonthsUsesFullMixedHangulCleanup(t *testing.T) {
+	c := NewHotstringController(NewChannelController())
+	c.buffer = "f6m"
+	out := c.processBuffer(false, true, false)
+	if out.GetTriggerText() != "f6m" || !strings.Contains(out.GetSimpleText(), "f/u) ") {
+		t.Fatal("existing six-month trigger must still match")
+	}
+	if got, addEnter := triggerCleanup(out, inputModeHangul); got != 4 || addEnter {
+		t.Fatalf("got (%d, %t), want (4, false)", got, addEnter)
+	}
+}
