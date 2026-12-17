@@ -738,6 +738,12 @@ var K_SIMPLE_CODE = map[string]string{
 	"tobs":   "s935",
 	"tols":   "s935",
 	"tors":   "s935",
+	"ribm":   "m2558-1",
+	"rilm":   "m2558-1",
+	"rirm":   "m2558-1",
+	"ribs":   "s2340",
+	"rils":   "s2340",
+	"rirs":   "s2340",
 }
 
 var K_FirstMeeting = map[string]*models.FirstMeeting{
