@@ -41,26 +41,25 @@ func (c *OutputController) Start() {
 				result := output.ToString()
 				slog.Info("Final Output", "result", result)
 
-				// 방금 입력한 트리거 문자열 길이만큼 백스페이스 눌러서 지우기
-					if deleteSpace := output.GetDeleteHostring(); deleteSpace > 0 {
-						// Ctrl 키가 물리적으로 눌려있어 Ctrl+Backspace(단어 단위 지우기)가 발생하는 것을 막기 위해 강제 해제
-						robotgo.KeyToggle("ctrl", "up")
-						time.Sleep(10 * time.Millisecond)
+				// Delete only the matched hotstring and any actual trigger newline.
+				if output.GetDeleteHostring() > 0 {
+					deleteCount, addEnter := triggerCleanup(output, isKoreanKeyboardLayout())
 
-					// 한국어 IME가 아닌 경우 Ctrl+Enter의 Enter가 앱에 그대로 전달되지 않으므로
-					// Enter를 명시적으로 입력하여 트리거 문자('\n')가 텍스트 필드에 존재하도록 보장.
-					// 한국어 IME 활성 시에는 IME가 Ctrl+Enter를 일반 Enter로 변환하여 앱에 '\n'을 이미 입력함.
-					if !output.GetSkipTriggerEnter() && !isKoreanKeyboardLayout() {
+					// Ctrl+Backspace would delete a whole word.
+					robotgo.KeyToggle("ctrl", "up")
+					time.Sleep(10 * time.Millisecond)
+
+					if addEnter {
 						robotgo.KeyTap("enter")
 						time.Sleep(10 * time.Millisecond)
 					}
 
-					for i := 0; i < deleteSpace; i++ {
-							robotgo.KeyTap("backspace")
-							time.Sleep(10 * time.Millisecond)
-						}
-						time.Sleep(50 * time.Millisecond)
+					for i := 0; i < deleteCount; i++ {
+						robotgo.KeyTap("backspace")
+						time.Sleep(10 * time.Millisecond)
 					}
+					time.Sleep(50 * time.Millisecond)
+				}
 
 				// TypeStr 출력 시작 전 InputChan 경유 뮤팅 (채널 순서 보장으로 타이밍 버그 방지)
 				c.cc.IsMuting.Store(true)

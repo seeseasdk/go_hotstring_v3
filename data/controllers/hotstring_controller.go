@@ -1945,6 +1945,8 @@ func (c *HotstringController) processBuffer(isClipboard, isCtrlEnter, numberTrig
 		}
 		if deleteCount > 0 {
 			if !numberTrigger {
+				lastKey := c.buffer[len(c.buffer)-1]
+				output.SetTriggerEndsInLetter(lastKey >= 'a' && lastKey <= 'z')
 				deleteCount += 1 // 트리거 키
 				// z/x/s/e prefix는 processed[0]=true로 포함되어 있으므로 별도 추가 불필요
 				if isFirstMeetingMode {
@@ -1971,9 +1973,6 @@ func (c *HotstringController) processBuffer(isClipboard, isCtrlEnter, numberTrig
 						return "normal"
 					}
 				}())
-		}
-		if deleteCount > 20 {
-			deleteCount = 20
 		}
 		output.SetDeleteHostring(deleteCount)
 		slog.Debug("[TRIGGER] delete", "deleteCount", deleteCount)

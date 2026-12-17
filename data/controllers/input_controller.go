@@ -29,8 +29,6 @@ var (
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 // isKoreanKeyboardLayout returns true if the foreground window's active keyboard layout is Korean (LANGID 0x0412).
-// 한국어 IME 활성 시 Ctrl+Enter가 IME에 의해 일반 Enter로 변환되므로 앱에 '\n'이 입력된다.
-// 영어 모드에서는 Ctrl+Enter가 그대로 전달되어 앱이 단축키로 처리하므로 '\n'이 입력되지 않는다.
 func isKoreanKeyboardLayout() bool {
 	hwnd, _, _ := procGetForegroundWindow.Call()
 	if hwnd == 0 {

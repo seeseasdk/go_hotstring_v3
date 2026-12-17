@@ -51,11 +51,12 @@ type OutputStuff struct {
 	drug           string // 약 날짜 (일수)
 	drugCode       string // 약 주문 코드 (.+51 등)
 	// followUp       string // 추적관찰 날짜
-	extraDo          string // 추가적인 동작을 수행할 때 사용
-	skipTriggerEnter bool   // 숫자 단축키는 입력창에 줄바꿈을 남기지 않음
-	skipChartEnter   bool   // z 트리거 시 chartWindow Enter 입력 생략
-	errorMsg         string // 에러 메세지 (중복 등) - 설정 시 키보드 입력 스킵
-	isClipboard      bool   // Ctrl+* 클립보드 트리거 여부 (specificText를 현재 커서 위치에 입력)
+	extraDo             string // 추가적인 동작을 수행할 때 사용
+	triggerEndsInLetter bool   // 물리 키 버퍼의 마지막 글자가 영문자로 매핑되는 키인지 여부
+	skipTriggerEnter    bool   // 숫자 단축키는 입력창에 줄바꿈을 남기지 않음
+	skipChartEnter      bool   // z 트리거 시 chartWindow Enter 입력 생략
+	errorMsg            string // 에러 메세지 (중복 등) - 설정 시 키보드 입력 스킵
+	isClipboard         bool   // Ctrl+* 클립보드 트리거 여부 (specificText를 현재 커서 위치에 입력)
 }
 
 func NewOutputStuff(deleteHostring int, chartText, specificText, mx999Text string, orderCode []string, memoText, simpleText, drug string) *OutputStuff {
@@ -72,6 +73,14 @@ func NewOutputStuff(deleteHostring int, chartText, specificText, mx999Text strin
 		extraDo: "",
 	}
 }
+func (os *OutputStuff) SetTriggerEndsInLetter(endsInLetter bool) {
+	os.triggerEndsInLetter = endsInLetter
+}
+
+func (os *OutputStuff) GetTriggerEndsInLetter() bool {
+	return os.triggerEndsInLetter
+}
+
 func (os *OutputStuff) SetSkipTriggerEnter(skip bool) {
 	os.skipTriggerEnter = skip
 }
