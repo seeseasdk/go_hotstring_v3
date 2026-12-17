@@ -191,10 +191,9 @@ func (c *InputController) Start() {
 				continue
 			}
 
-			// Ctrl + * 액션 (선택영역 잘라내기 후 specificText/mx999 처리 + chartText 재입력)
-			// 텐키패드 별표(VK_MULTIPLY)=106, 메인키보드 별표(Shift+8)=56
-			if ctrlPressed && (ev.Rawcode == 106 || (shiftPressed && ev.Rawcode == 56)) {
-				slog.Info("[CTRL+*] Cutting and pasting as treatment!")
+			// Ctrl+*와 Ctrl+/는 같은 클립보드 경로를 사용하고, Ctrl+/만 e) 항목을 변환합니다.
+			if shortcut := clipboardTreatmentShortcutFor(ctrlPressed, shiftPressed, ev.Rawcode); shortcut != clipboardTreatmentNone {
+				slog.Info("Cutting and pasting as treatment", "shortcut", shortcut.label())
 
 				go func() {
 					// 1. Ctrl + X 입력해서 클립보드로 잘라내기
@@ -204,6 +203,7 @@ func (c *InputController) Start() {
 					// 2. 클립보드 텍스트 읽기
 					text, err := robotgo.ReadAll()
 					if err == nil && text != "" {
+						text = shortcut.prepare(text)
 						// 3. chartText: f/u) 날짜를 오늘 요일 기준으로 재계산한 텍스트 미리 전송
 						chartText := buildClipboardChartText(text)
 						if chartText != "" {
