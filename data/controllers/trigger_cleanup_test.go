@@ -152,3 +152,33 @@ func TestFollowUpSixMonthsUsesFullMixedHangulCleanup(t *testing.T) {
 		t.Fatalf("got (%d, %t), want (4, false)", got, addEnter)
 	}
 }
+
+func TestFollowUpRepeatedHangulCleanup(t *testing.T) {
+	c := NewHotstringController(NewChannelController())
+	c.buffer = "ff"
+	out := c.processBuffer(false, true, false)
+	if out.GetTriggerText() != "ff" || out.GetDeleteHostring() != 3 ||
+		!strings.Contains(out.GetSimpleText(), "f/u) ") {
+		t.Fatal("both f keys must match the existing follow-up trigger")
+	}
+
+	for _, tc := range []struct {
+		text             string
+		breakUnits, want int
+	}{
+		{"KEEP:ㄹㄹ", 0, 2},
+		{"KEEP:ㄹㄹ", 1, 3},
+		{"KEEP:ㄹㄹ", 2, 3},
+		{"KEEP:ㄹㄹ", 3, 0},
+		{"KEEP:ㄹ", 1, 0},
+		{"KEEP:ㄻ", 1, 0},
+		{"KEEP:ㄹㄹ ", 1, 0},
+		{"KEEP:ff", 0, 2},
+		{"KEEP:ff", 2, 3},
+	} {
+		got, ok := confirmedTriggerBackspaces(out.GetTriggerText(), utf16.Encode([]rune(tc.text)), tc.breakUnits)
+		if got != tc.want || ok != (tc.want != 0) {
+			t.Errorf("text %q, break %d: got (%d, %t), want %d", tc.text, tc.breakUnits, got, ok, tc.want)
+		}
+	}
+}

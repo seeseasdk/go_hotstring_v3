@@ -130,8 +130,15 @@ func confirmedTriggerBackspaces(trigger string, textBeforeCaret []uint16, lineBr
 	if count, ok := confirmedLatinBackspaces(trigger, textBeforeCaret, lineBreakUnits); ok {
 		return count, true
 	}
-	if len(trigger) > len(textBeforeCaret) || lineBreakUnits < 0 || lineBreakUnits > 2 ||
-		!matchableHangulDigitTrigger(trigger, textBeforeCaret[len(textBeforeCaret)-len(trigger):]) {
+	if len(trigger) > len(textBeforeCaret) || lineBreakUnits < 0 || lineBreakUnits > 2 {
+		return 0, false
+	}
+	suffix := textBeforeCaret[len(textBeforeCaret)-len(trigger):]
+	// The Dubeolsik follow-up shortcut ff can appear as two separate ㄹ.
+	// Count an extra Backspace only for an observed line break; a blind
+	// adjustment could delete text before the shortcut in another control.
+	repeatedRieul := trigger == "ff" && suffix[0] == 'ㄹ' && suffix[1] == 'ㄹ'
+	if !repeatedRieul && !matchableHangulDigitTrigger(trigger, suffix) {
 		return 0, false
 	}
 	count := len(trigger)
