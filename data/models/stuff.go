@@ -52,6 +52,7 @@ type OutputStuff struct {
 	drugCode       string // 약 주문 코드 (.+51 등)
 	// followUp       string // 추적관찰 날짜
 	extraDo             string // 추가적인 동작을 수행할 때 사용
+	triggerText         string // matched physical keys, used to verify visible cleanup
 	triggerEndsInLetter bool   // 물리 키 버퍼의 마지막 글자가 영문자로 매핑되는 키인지 여부
 	skipTriggerEnter    bool   // 숫자 단축키는 입력창에 줄바꿈을 남기지 않음
 	skipChartEnter      bool   // z 트리거 시 chartWindow Enter 입력 생략
@@ -73,6 +74,14 @@ func NewOutputStuff(deleteHostring int, chartText, specificText, mx999Text strin
 		extraDo: "",
 	}
 }
+func (os *OutputStuff) SetTriggerText(text string) {
+	os.triggerText = text
+}
+
+func (os *OutputStuff) GetTriggerText() string {
+	return os.triggerText
+}
+
 func (os *OutputStuff) SetTriggerEndsInLetter(endsInLetter bool) {
 	os.triggerEndsInLetter = endsInLetter
 }

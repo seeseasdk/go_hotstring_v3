@@ -1945,6 +1945,9 @@ func (c *HotstringController) processBuffer(isClipboard, isCtrlEnter, numberTrig
 		}
 		if deleteCount > 0 {
 			if !numberTrigger {
+				if !isFirstMeetingMode {
+					output.SetTriggerText(c.buffer)
+				}
 				lastKey := c.buffer[len(c.buffer)-1]
 				output.SetTriggerEndsInLetter(lastKey >= 'a' && lastKey <= 'z')
 				deleteCount += 1 // 트리거 키

@@ -1,7 +1,9 @@
 package controllers
 
 import (
+	"strings"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/seeseasdk/go_hotstring_v3/data/models"
 )
@@ -66,5 +68,43 @@ func TestKoreanConversionMode(t *testing.T) {
 		if got := koreanConversionMode(tc.flags, tc.ok); got != tc.want {
 			t.Errorf("flags=%#x ok=%t: got %v, want %v", tc.flags, tc.ok, got, tc.want)
 		}
+	}
+}
+
+func TestConfirmedLatinBackspaces(t *testing.T) {
+	for _, tc := range []struct {
+		trigger, text     string
+		breakUnits, count int
+		ok                bool
+	}{
+		{"fa", "keep this fa", 0, 2, true},
+		{"fa", "keep this fa", 1, 3, true},
+		{"fa", "keep this fa", 2, 3, true},
+		{"fa", "keep this FA", 2, 3, true},
+		{"fa", "앞 문장 FA", 0, 2, true},
+		{"fa", "keep this ㄻ", 0, 0, false},
+		{"fa", "keep this fa ", 0, 0, false},
+		{"fa", "keep this a", 0, 0, false},
+		{"fa", "keep this fa", 3, 0, false},
+	} {
+		got, ok := confirmedLatinBackspaces(tc.trigger, utf16.Encode([]rune(tc.text)), tc.breakUnits)
+		if got != tc.count || ok != tc.ok {
+			t.Errorf("text %q, break %d: got (%d, %t), want (%d, %t)", tc.text, tc.breakUnits, got, ok, tc.count, tc.ok)
+		}
+	}
+}
+
+func TestFollowUpFAWithBothKeysInBuffer(t *testing.T) {
+	c := NewHotstringController(NewChannelController())
+	c.buffer = "fa"
+	out := c.processBuffer(false, true, false)
+	if out.GetTriggerText() != "fa" || !strings.Contains(out.GetSimpleText(), "f/u) ") {
+		t.Fatal("both fa keys must match before insertion")
+	}
+	c.treatments = models.NewTreatments()
+	c.buffer = "a"
+	out = c.processBuffer(false, true, false)
+	if out.GetTriggerText() != "" || strings.Contains(out.GetSimpleText(), "f/u) ") {
+		t.Fatal("a by itself must not match the fa follow-up")
 	}
 }

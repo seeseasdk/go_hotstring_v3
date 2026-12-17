@@ -41,3 +41,42 @@ func triggerCleanup(output *models.OutputStuff, mode inputMode) (backspaces int,
 	}
 	return min(backspaces, 20), false
 }
+
+func (m inputMode) String() string {
+	switch m {
+	case inputModeNonKoreanLayout:
+		return "non-Korean layout"
+	case inputModeKoreanLatin:
+		return "Korean IME Latin"
+	case inputModeHangul:
+		return "Hangul"
+	default:
+		return "unknown"
+	}
+}
+
+// confirmedLatinBackspaces handles only an exact case-insensitive ASCII match.
+// A CRLF occupies two UTF-16 positions but one Backspace in an edit control.
+func confirmedLatinBackspaces(trigger string, textBeforeCaret []uint16, lineBreakUnits int) (int, bool) {
+	if len(trigger) == 0 || len(trigger) > len(textBeforeCaret) || lineBreakUnits < 0 || lineBreakUnits > 2 {
+		return 0, false
+	}
+	suffix := textBeforeCaret[len(textBeforeCaret)-len(trigger):]
+	for i := range len(trigger) {
+		got, want := suffix[i], uint16(trigger[i])
+		if got >= 'A' && got <= 'Z' {
+			got += 'a' - 'A'
+		}
+		if got != want || want > 0x7f {
+			return 0, false
+		}
+	}
+	count := len(trigger)
+	if lineBreakUnits > 0 {
+		count++
+	}
+	if count > 20 {
+		return 0, false
+	}
+	return count, true
+}

@@ -43,15 +43,21 @@ func (c *OutputController) Start() {
 
 				// Delete only the matched hotstring and any actual trigger newline.
 				if output.GetDeleteHostring() > 0 {
-					mode := inputModeUnknown
-					if !output.GetSkipTriggerEnter() {
-						mode = foregroundInputMode()
-					}
-					deleteCount, addEnter := triggerCleanup(output, mode)
-
 					// Ctrl+Backspace would delete a whole word.
 					robotgo.KeyToggle("ctrl", "up")
 					time.Sleep(10 * time.Millisecond)
+
+					deleteCount, addEnter := triggerCleanup(output, inputModeUnknown)
+					if !output.GetSkipTriggerEnter() {
+						if visibleCount, ok := observedLatinTriggerCleanup(output.GetTriggerText()); ok {
+							deleteCount, addEnter = visibleCount, false
+							slog.Debug("[TRIGGER CLEANUP] confirmed text at caret", "backspaces", deleteCount)
+						} else {
+							mode := foregroundInputMode()
+							deleteCount, addEnter = triggerCleanup(output, mode)
+							slog.Debug("[TRIGGER CLEANUP] input-mode fallback", "mode", mode.String(), "backspaces", deleteCount, "add_enter", addEnter)
+						}
+					}
 
 					if addEnter {
 						robotgo.KeyTap("enter")
