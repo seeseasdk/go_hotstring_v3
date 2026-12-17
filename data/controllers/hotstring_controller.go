@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/seeseasdk/go_hotstring_v3/data/constants"
@@ -44,6 +45,10 @@ func (c *HotstringController) Start() {
 					// Ctrl+Enter 트리거인 경우: 이전 트리거의 treatments가 ResetChan을 아직 받지
 					// 못한 상태에서 다시 트리거되면 누적되어 이중 출력이 발생하므로 즉시 초기화
 					isCtrlEnter := !isClipboard
+					shortcut, numberTrigger := stuff.Object.(followUpShortcut)
+					if numberTrigger && (c.isMuting || c.buffer == "") {
+						continue
+					}
 					if isCtrlEnter {
 						if c.buffer == "" {
 							slog.Warn("[TRIGGER] 버퍼가 비어있음 - 매칭 불가")
@@ -52,7 +57,10 @@ func (c *HotstringController) Start() {
 					}
 
 					// Trigger processing of the accumulated buffer
-					output := c.processBuffer(isClipboard, isCtrlEnter)
+					output := c.processBuffer(isClipboard, isCtrlEnter, numberTrigger)
+					if numberTrigger {
+						shortcut.apply(output, time.Now())
+					}
 
 					// Ctrl+* 트리거에서 미리 계산된 chartText가 있으면 output에 설정
 					if c.clipboardChartText != "" {
@@ -383,7 +391,7 @@ func isEswtWarnSite(eswtKey string) bool {
 }
 
 // processBuffer scans the buffer and extracts matches sequentially by position
-func (c *HotstringController) processBuffer(isClipboard bool, isCtrlEnter bool) *models.OutputStuff {
+func (c *HotstringController) processBuffer(isClipboard, isCtrlEnter, numberTrigger bool) *models.OutputStuff {
 	// 모든 가능한 매치를 찾아서 위치별로 정렬
 	type Match struct {
 		position int
@@ -1922,7 +1930,7 @@ func (c *HotstringController) processBuffer(isClipboard bool, isCtrlEnter bool) 
 		output.SetIsClipboard(true)
 	}
 
-	// 매칭된 글자 수 + 트리거 키 1 = deleteCount
+	// Ctrl+Enter는 기존 줄바꿈 보정을 유지하고 Ctrl+숫자는 핫스트링 본문만 삭제.
 	// 한국어 등 멀티바이트 문자 처리: 바이트 수 대신 룬(문자) 단위로 카운트
 	if !isClipboard {
 		deleteCount = 0
@@ -1936,10 +1944,14 @@ func (c *HotstringController) processBuffer(isClipboard bool, isCtrlEnter bool) 
 			}
 		}
 		if deleteCount > 0 {
-			deleteCount += 1 // 트리거 키
-			// z/x/s/e prefix는 processed[0]=true로 포함되어 있으므로 별도 추가 불필요
-			if isFirstMeetingMode {
-				deleteCount += 1
+			if !numberTrigger {
+				deleteCount += 1 // 트리거 키
+				// z/x/s/e prefix는 processed[0]=true로 포함되어 있으므로 별도 추가 불필요
+				if isFirstMeetingMode {
+					deleteCount += 1
+				}
+			} else {
+				output.SetSkipTriggerEnter(true)
 			}
 		} else {
 			slog.Warn("[TRIGGER] 매칭된 핫스트링 없음", "buffer", c.buffer,

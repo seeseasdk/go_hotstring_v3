@@ -96,7 +96,7 @@ func NewInputController(cc *ChannelController) *InputController {
 
 func (c *InputController) Start() {
 	slog.Info("InputController started. Listening for global input...")
-	slog.Info("[TIP] Ctrl+Enter to flush, Ctrl+C or ESC to exit")
+	slog.Info("[TIP] Ctrl+Enter to flush, Ctrl+0–9 to set follow-up days, Ctrl+C or ESC to exit")
 
 	// 글로벌 키보드 훅 시작
 	EvChan := hook.Start()
@@ -253,6 +253,18 @@ func (c *InputController) Start() {
 					}
 				}()
 				continue
+			}
+
+			// Shift+8 must remain part of the existing Ctrl+* shortcut.
+			if ctrlPressed && !shiftPressed {
+				if shortcut, ok := numberFollowUpShortcut(ev.Rawcode); ok {
+					if !c.cc.IsMuting.Load() {
+						c.cc.InputChan <- models.NewChannelStuff(
+							"InputController", "HotstringController", "FlushTreatments", true, shortcut,
+						)
+					}
+					continue
+				}
 			}
 
 			// Ctrl + Enter (트리거) (VK_RETURN=13)
