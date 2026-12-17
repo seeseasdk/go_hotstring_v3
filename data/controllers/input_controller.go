@@ -131,10 +131,10 @@ func (c *InputController) Start() {
 				continue
 			}
 
-			// Ctrl + / 액션 (클립보드 복사 후 날짜 없는 줄에 공백 9칸 추가 → specificWindow 입력)
-			// 메인키보드 /(VK_OEM_2)=191, 넘패드 /(VK_DIVIDE)=111
-			if ctrlPressed && (ev.Rawcode == 191 || ev.Rawcode == 111) {
-				slog.Info("[CTRL+/] Copying clipboard and formatting for specificWindow!")
+			// Ctrl + . 액션 (선택 텍스트 서식을 정리하여 specificWindow에 입력)
+			// 메인키보드 .(VK_OEM_PERIOD)=190, 넘패드 .(VK_DECIMAL)=110
+			if ctrlPressed && !shiftPressed && (ev.Rawcode == 190 || ev.Rawcode == 110) {
+				slog.Info("[CTRL+.] Copying clipboard and formatting for specificWindow!")
 
 				go func() {
 					// 1. Ctrl + X 로 클립보드 복사
