@@ -34,7 +34,8 @@ func TestFollowUpShortcutApply(t *testing.T) {
 		errorMsg                                   string
 	}{
 		{"keep chart text and override default", "chart\n  f/u) 2026-12-31\nwarning\n", "", "chart\n  f/u) 2027-01-04\nwarning\n", "", 7, 3, ""},
-		{"override on-site text with same day", "", "f/u) 전화예약\n", "", "f/u) 2026-12-28\n", 0, 2, ""},
+		{"Ctrl+0 replaces follow-up with flexible-date text", "", "f/u) 전화예약\n", "", "f/u) 오실수 있는 날\n", 0, 2, ""},
+		{"Ctrl+0 adds flexible date to the chart", "chart\n", "", "chart\nf/u) 오실수 있는 날\n", "", 0, 3, ""},
 		{"append when chart has no follow-up", "chart\n", "other", "chart\nf/u) 2027-01-04\n", "other", 7, 3, ""},
 		{"append when simple output has no follow-up", "", "note", "", "note\nf/u) 2027-01-04\n", 7, 3, ""},
 		{"do nothing on unmatched input", "", "", "", "", 7, 0, ""},

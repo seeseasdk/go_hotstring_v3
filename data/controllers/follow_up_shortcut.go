@@ -7,7 +7,7 @@ import (
 	"github.com/seeseasdk/go_hotstring_v3/data/models"
 )
 
-// followUpShortcut is a keyboard flush that supplies an exact calendar-day offset.
+// followUpShortcut is a keyboard flush that supplies an exact calendar-day offset or a flexible date.
 type followUpShortcut struct {
 	days int
 }
@@ -29,33 +29,36 @@ func (s followUpShortcut) apply(output *models.OutputStuff, today time.Time) {
 		return
 	}
 
-	date := today.AddDate(0, 0, s.days).Format("2006-01-02")
+	value := "오실수 있는 날"
+	if s.days != 0 {
+		value = today.AddDate(0, 0, s.days).Format("2006-01-02")
+	}
 	chart := output.GetChartText()
 	simple := output.GetSimpleText()
-	chartWithDate, chartHasFollowUp := replaceFollowUpLine(chart, date)
-	simpleWithDate, simpleHasFollowUp := replaceFollowUpLine(simple, date)
+	chartWithFollowUp, chartHasFollowUp := replaceFollowUpLine(chart, value)
+	simpleWithFollowUp, simpleHasFollowUp := replaceFollowUpLine(simple, value)
 	switch {
 	case chartHasFollowUp || simpleHasFollowUp:
-		output.SetChartText(chartWithDate)
-		output.SetSimpleText(simpleWithDate)
+		output.SetChartText(chartWithFollowUp)
+		output.SetSimpleText(simpleWithFollowUp)
 	case chart != "":
-		output.SetChartText(appendFollowUpLine(chart, date))
+		output.SetChartText(appendFollowUpLine(chart, value))
 	case simple != "":
-		output.SetSimpleText(appendFollowUpLine(simple, date))
+		output.SetSimpleText(appendFollowUpLine(simple, value))
 	case len(output.GetOrderCode()) > 0 || output.GetDrugCode() != "" ||
 		output.GetSpecificText() != "" || output.GetMx999Text() != "" || output.GetMemoText() != "":
-		output.SetChartText(appendFollowUpLine("", date))
+		output.SetChartText(appendFollowUpLine("", value))
 	}
 }
 
-func replaceFollowUpLine(text, date string) (string, bool) {
+func replaceFollowUpLine(text, value string) (string, bool) {
 	lines := strings.Split(text, "\n")
 	changed := false
 	for i, line := range lines {
 		trimmed := strings.TrimLeft(line, " \t")
 		if strings.HasPrefix(trimmed, "f/u)") {
 			indent := line[:len(line)-len(trimmed)]
-			lines[i] = indent + "f/u) " + date
+			lines[i] = indent + "f/u) " + value
 			if strings.HasSuffix(line, "\r") {
 				lines[i] += "\r"
 			}
@@ -65,9 +68,9 @@ func replaceFollowUpLine(text, date string) (string, bool) {
 	return strings.Join(lines, "\n"), changed
 }
 
-func appendFollowUpLine(text, date string) string {
+func appendFollowUpLine(text, value string) string {
 	if text != "" && !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
-	return text + "f/u) " + date + "\n"
+	return text + "f/u) " + value + "\n"
 }
