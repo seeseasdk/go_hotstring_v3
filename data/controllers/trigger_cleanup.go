@@ -2,19 +2,41 @@ package controllers
 
 import "github.com/seeseasdk/go_hotstring_v3/data/models"
 
-func triggerCleanup(output *models.OutputStuff, koreanLayout bool) (backspaces int, addEnter bool) {
+type inputMode uint8
+
+const (
+	inputModeUnknown inputMode = iota
+	inputModeNonKoreanLayout
+	inputModeKoreanLatin
+	inputModeHangul
+)
+
+const imeCModeNative = 0x0001
+
+func koreanConversionMode(conversion uintptr, ok bool) inputMode {
+	if !ok {
+		return inputModeUnknown
+	}
+	if conversion&imeCModeNative != 0 {
+		return inputModeHangul
+	}
+	return inputModeKoreanLatin
+}
+
+func triggerCleanup(output *models.OutputStuff, mode inputMode) (backspaces int, addEnter bool) {
 	backspaces = output.GetDeleteHostring()
 	if backspaces == 0 || output.GetSkipTriggerEnter() {
 		return min(backspaces, 20), false
 	}
-	if !koreanLayout {
-		// Preserve the existing English Ctrl+Enter behavior.
+	if mode == inputModeNonKoreanLayout {
+		// Non-Korean layouts retain the existing synthetic Enter behavior.
 		return min(backspaces, 20), true
 	}
-	if output.GetTriggerEndsInLetter() {
-		// For a letter-ending Hangul composition (e.g. fa typed as ㄹ/ㅁ),
-		// Ctrl+Enter can finish composition without leaving an extra newline.
-		// Digit-ending shortcuts such as f5 retain the existing cleanup.
+	// The Korean layout stays selected when switching from Hangul to the IME's
+	// Latin mode. In Latin mode retain the full legacy count; only a letter-
+	// ending Hangul composition can use up Enter without a newline.
+	// If mode detection fails, prefer leaving a character to erasing earlier text.
+	if output.GetTriggerEndsInLetter() && (mode == inputModeHangul || mode == inputModeUnknown) {
 		backspaces--
 	}
 	return min(backspaces, 20), false

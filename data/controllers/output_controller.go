@@ -43,7 +43,11 @@ func (c *OutputController) Start() {
 
 				// Delete only the matched hotstring and any actual trigger newline.
 				if output.GetDeleteHostring() > 0 {
-					deleteCount, addEnter := triggerCleanup(output, isKoreanKeyboardLayout())
+					mode := inputModeUnknown
+					if !output.GetSkipTriggerEnter() {
+						mode = foregroundInputMode()
+					}
+					deleteCount, addEnter := triggerCleanup(output, mode)
 
 					// Ctrl+Backspace would delete a whole word.
 					robotgo.KeyToggle("ctrl", "up")

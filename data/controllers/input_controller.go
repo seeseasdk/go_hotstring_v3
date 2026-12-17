@@ -20,26 +20,12 @@ var (
 	kernel32                      = syscall.NewLazyDLL("kernel32.dll")
 	procGetForegroundWindow       = user32.NewProc("GetForegroundWindow")
 	procGetWindowThreadProcessId  = user32.NewProc("GetWindowThreadProcessId")
-	procGetKeyboardLayout         = user32.NewProc("GetKeyboardLayout")
 	procOpenProcess               = kernel32.NewProc("OpenProcess")
 	procQueryFullProcessImageName = kernel32.NewProc("QueryFullProcessImageNameW")
 	procCloseHandle               = kernel32.NewProc("CloseHandle")
 )
 
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-
-// isKoreanKeyboardLayout returns true if the foreground window's active keyboard layout is Korean (LANGID 0x0412).
-func isKoreanKeyboardLayout() bool {
-	hwnd, _, _ := procGetForegroundWindow.Call()
-	if hwnd == 0 {
-		return false
-	}
-	var pid uint32
-	tid, _, _ := procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
-	hkl, _, _ := procGetKeyboardLayout.Call(tid)
-	langid := uint16(hkl & 0xFFFF)
-	return langid == 0x0412 // Korean
-}
 
 func getForegroundExeName() string {
 	hwnd, _, _ := procGetForegroundWindow.Call()
