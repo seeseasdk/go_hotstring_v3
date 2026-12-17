@@ -204,36 +204,7 @@ func (c *InputController) Start() {
 					text, err := robotgo.ReadAll()
 					if err == nil && text != "" {
 						text = shortcut.prepare(text)
-						// 3. chartText: f/u) 날짜를 오늘 요일 기준으로 재계산한 텍스트 미리 전송
-						chartText := buildClipboardChartText(text)
-						if chartText != "" {
-							c.cc.InputChan <- models.NewChannelStuff(
-								"InputController",
-								"HotstringController",
-								"SetClipboardChartText",
-								true,
-								chartText,
-							)
-						}
-
-						// 4. specificText/mx999 처리를 위해 주사 내용을 파싱
-						c.cc.InputChan <- models.NewChannelStuff(
-							"InputController",
-							"HotstringController",
-							"AddClipboardMemo",
-							true,
-							text,
-						)
-
-						// 5. 추가된 후 곧바로 출력을 원하므로 Flush명령도 전송
-						time.Sleep(50 * time.Millisecond)
-						c.cc.InputChan <- models.NewChannelStuff(
-							"InputController",
-							"HotstringController",
-							"FlushTreatments",
-							true,
-							nil,
-						)
+						c.cc.queueClipboardTreatment(text, buildClipboardChartText(text))
 					}
 				}()
 				continue
@@ -243,9 +214,15 @@ func (c *InputController) Start() {
 			if ctrlPressed && !shiftPressed {
 				if shortcut, ok := numberFollowUpShortcut(ev.Rawcode); ok {
 					if !c.cc.IsMuting.Load() {
-						c.cc.InputChan <- models.NewChannelStuff(
-							"InputController", "HotstringController", "FlushTreatments", true, shortcut,
+						selection := newNumberedClipboardSelection(
+							func(key string) { robotgo.KeyTap(key, "ctrl") },
+							robotgo.ReadAll,
 						)
+						shortcut.dispatch(time.Now(), selection.copy, selection.cut, c.cc.queueClipboardTreatment, func() {
+							c.cc.InputChan <- models.NewChannelStuff(
+								"InputController", "HotstringController", "FlushTreatments", true, shortcut,
+							)
+						})
 					}
 					continue
 				}
@@ -369,36 +346,4 @@ func (c *InputController) Start() {
 			}
 		}
 	}
-}
-
-// buildClipboardChartText: 클립보드 텍스트에서 f/u) 날짜를 오늘 요일 기준으로 업데이트한 chartText 반환
-// 월/화/수 → +3일, 목/금/토 → +4일
-func buildClipboardChartText(text string) string {
-	now := time.Now()
-	var daysToAdd int
-	switch now.Weekday() {
-	case time.Monday, time.Tuesday, time.Wednesday:
-		daysToAdd = 3
-	default: // 목, 금, 토, 일
-		daysToAdd = 4
-	}
-	futureDate := now.AddDate(0, 0, daysToAdd).Format("2006-01-02")
-
-	dateRe := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\s+`)
-	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-	var result []string
-	for _, line := range lines {
-		stripped := dateRe.ReplaceAllString(line, "")
-		if strings.TrimSpace(stripped) == "" {
-			continue
-		}
-		trimmed := strings.TrimLeft(stripped, " \t")
-		if strings.HasPrefix(trimmed, "f/u) ") {
-			indent := stripped[:len(stripped)-len(trimmed)]
-			result = append(result, indent+"f/u) "+futureDate)
-		} else {
-			result = append(result, stripped)
-		}
-	}
-	return strings.TrimSpace(strings.Join(result, "\n"))
 }

@@ -23,16 +23,37 @@ func numberFollowUpShortcut(rawcode uint16) (followUpShortcut, bool) {
 	}
 }
 
+func (s followUpShortcut) value(today time.Time) string {
+	if s.days == 0 {
+		return "오실수 있는 날"
+	}
+	return today.AddDate(0, 0, s.days).Format("2006-01-02")
+}
+
+// dispatch uses the clipboard path only when this keypress copied a selection
+// with a follow-up line. An uncertain cut must never fall through to deletion.
+func (s followUpShortcut) dispatch(today time.Time, copySelection func() (string, bool), cutSelection func(string) bool, clipboard func(string, string), hotstring func()) {
+	text, safe := copySelection()
+	if !safe {
+		return
+	}
+	chart, hasFollowUp := replaceFollowUpLine(normalizedClipboardChartText(text), s.value(today))
+	if !hasFollowUp {
+		hotstring()
+		return
+	}
+	if cutSelection(text) {
+		clipboard(text, chart)
+	}
+}
+
 func (s followUpShortcut) apply(output *models.OutputStuff, today time.Time) {
 	// Don't insert on an empty, invalid or duplicate hotstring.
 	if output.GetDeleteHostring() == 0 || output.GetErrorMsg() != "" {
 		return
 	}
 
-	value := "오실수 있는 날"
-	if s.days != 0 {
-		value = today.AddDate(0, 0, s.days).Format("2006-01-02")
-	}
+	value := s.value(today)
 	chart := output.GetChartText()
 	simple := output.GetSimpleText()
 	chartWithFollowUp, chartHasFollowUp := replaceFollowUpLine(chart, value)

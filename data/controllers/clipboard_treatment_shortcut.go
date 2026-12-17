@@ -3,6 +3,9 @@ package controllers
 import (
 	"regexp"
 	"strings"
+	"time"
+
+	"github.com/seeseasdk/go_hotstring_v3/data/models"
 )
 
 type clipboardTreatmentShortcut uint8
@@ -87,4 +90,48 @@ func collapseClipboardFocusRadial(text string) string {
 		result = append(result, converted)
 	}
 	return strings.Join(result, "\n")
+}
+
+func (c *ChannelController) queueClipboardTreatment(text, chartText string) {
+	if chartText != "" {
+		c.InputChan <- models.NewChannelStuff("InputController", "HotstringController", "SetClipboardChartText", true, chartText)
+	}
+	c.InputChan <- models.NewChannelStuff("InputController", "HotstringController", "AddClipboardMemo", true, text)
+	c.InputChan <- models.NewChannelStuff("InputController", "HotstringController", "FlushTreatments", true, nil)
+}
+
+var clipboardChartDatePrefix = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\s+`)
+
+func normalizedClipboardChartText(text string) string {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	result := make([]string, 0, len(lines))
+	for _, line := range lines {
+		stripped := clipboardChartDatePrefix.ReplaceAllString(line, "")
+		if strings.TrimSpace(stripped) != "" {
+			result = append(result, stripped)
+		}
+	}
+	return strings.Join(result, "\n")
+}
+
+// buildClipboardChartText preserves the weekday-based Ctrl+* and Ctrl+/ rule.
+func buildClipboardChartText(text string) string {
+	return buildClipboardChartTextAt(text, time.Now())
+}
+
+func buildClipboardChartTextAt(text string, now time.Time) string {
+	daysToAdd := 4
+	switch now.Weekday() {
+	case time.Monday, time.Tuesday, time.Wednesday:
+		daysToAdd = 3
+	}
+	value := now.AddDate(0, 0, daysToAdd).Format("2006-01-02")
+	lines := strings.Split(normalizedClipboardChartText(text), "\n")
+	for i, line := range lines {
+		trimmed := strings.TrimLeft(line, " \t")
+		if strings.HasPrefix(trimmed, "f/u) ") {
+			lines[i] = line[:len(line)-len(trimmed)] + "f/u) " + value
+		}
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
