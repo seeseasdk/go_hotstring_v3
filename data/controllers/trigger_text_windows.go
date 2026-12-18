@@ -93,7 +93,7 @@ func observedTriggerCleanup(trigger string) (int, bool) {
 	// EM_GETLINE requires its capacity in the first WORD of the output buffer.
 	// Read at most the text before the caret, never the full document.
 	var buf [2048]uint16
-	if prefixLen < len(trigger) || prefixLen > len(buf) {
+	if prefixLen == 0 || prefixLen > len(buf) {
 		return 0, false
 	}
 	buf[0] = uint16(prefixLen)

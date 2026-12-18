@@ -17,7 +17,10 @@ func TestTriggerCleanup(t *testing.T) {
 		addEnter     bool
 	}{
 		{"Hangul fa leaves the preceding text alone", "fa", inputModeHangul, false, 2, false},
-		{"Hangul ff retains full Ctrl+Enter cleanup", "ff", inputModeHangul, false, 3, false},
+		{"Hangul ff, ㄹㄹ plus newline", "ff", inputModeHangul, false, 3, false},
+		{"Hangul fc, ㄹㅊ plus newline", "fc", inputModeHangul, false, 3, false},
+		{"Hangul fo, 래 plus newline", "fo", inputModeHangul, false, 2, false},
+		{"English fc unchanged", "fc", inputModeNonKoreanLayout, false, 3, true},
 		{"Hangul ff with numeric trigger still skips Enter", "ff", inputModeHangul, true, 2, false},
 		{"Unknown mode ff stays conservative", "ff", inputModeUnknown, false, 2, false},
 		{"English ff retains existing cleanup", "ff", inputModeNonKoreanLayout, false, 3, true},
@@ -136,7 +139,16 @@ func TestConfirmedMixedHangulTrigger(t *testing.T) {
 		{"f6m", "keep ㄹ6ㅡ", 1, 4},
 		{"f6m", "keep ㄹ6ㅡ", 0, 3},
 		{"f6m", "keep ㄹ6ㅁ", 1, 0},
-		{"fa", "keep ㄻ", 0, 0},
+		{"fa", "keep ㄻ", 0, 1},
+		{"fa", "ㄻ", 2, 2},
+		{"fc", "keep ㄹㅊ", 0, 2},
+		{"fc", "keep ㄹㅊ", 1, 3},
+		{"fc", "keep ㄹ", 1, 0},
+		{"fc", "keep ㄹㅁ", 1, 0},
+		{"fo", "래", 0, 1},
+		{"fo", "래", 2, 2},
+		{"fo", "keep 러", 2, 0},
+		{"l4l", "keep ㅣ4ㅣ", 1, 4},
 	} {
 		got, ok := confirmedTriggerBackspaces(tc.trigger, utf16.Encode([]rune(tc.text)), tc.breakUnits)
 		if got != tc.want || ok != (tc.want != 0) {
@@ -183,6 +195,21 @@ func TestFollowUpRepeatedHangulCleanup(t *testing.T) {
 		got, ok := confirmedTriggerBackspaces(out.GetTriggerText(), utf16.Encode([]rune(tc.text)), tc.breakUnits)
 		if got != tc.want || ok != (tc.want != 0) {
 			t.Errorf("text %q, break %d: got (%d, %t), want %d", tc.text, tc.breakUnits, got, ok, tc.want)
+		}
+	}
+}
+
+func TestRenderedDubeolsikShortcut(t *testing.T) {
+	for _, tc := range []struct {
+		keys, want string
+	}{
+		{"fa", "ㄻ"}, {"ff", "ㄹㄹ"}, {"fc", "ㄹㅊ"}, {"fo", "래"},
+		{"hk", "ㅘ"}, {"rk", "가"}, {"fc4fo", "ㄹㅊ4래"}, {"l4l", "ㅣ4ㅣ"},
+		{"rks", ""}, {"a/b", ""}, {"42", ""}, {"", ""},
+	} {
+		got, ok := renderedDubeolsikShortcut(tc.keys)
+		if ok != (tc.want != "") || ok && string(got) != tc.want {
+			t.Errorf("%q: got %q, %t; want %q", tc.keys, string(got), ok, tc.want)
 		}
 	}
 }

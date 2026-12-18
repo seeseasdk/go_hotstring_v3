@@ -1,6 +1,10 @@
 package controllers
 
-import "github.com/seeseasdk/go_hotstring_v3/data/models"
+import (
+	"slices"
+
+	"github.com/seeseasdk/go_hotstring_v3/data/models"
+)
 
 type inputMode uint8
 
@@ -32,21 +36,20 @@ func triggerCleanup(output *models.OutputStuff, mode inputMode) (backspaces int,
 		// Non-Korean layouts retain the existing synthetic Enter behavior.
 		return min(backspaces, 20), true
 	}
-	// The Korean layout stays selected when switching from Hangul to the IME's
-	// Latin mode. In Latin mode retain the full legacy count; only a letter-
-	// ending Hangul composition can use up Enter without a newline.
-	// If mode detection fails, prefer leaving a character to erasing earlier text.
-	// Numbers split Hangul composition. If the last Hangul character is
-	// isolated by digits, use the full Ctrl+Enter count just like f5.
-	// The actual visible suffix, when available, still takes precedence.
+	// In the confirmed Hangul mode, count the rendered characters plus
+	// the newline the chart inserts for Ctrl+Enter. The Windows caller
+	// prefers the actual text and newline whenever it can read them.
 	trigger := output.GetTriggerText()
-	// The chart's Hangul fallback for the exact ff shortcut needs all
-	// three Backspaces. The caller still prefers an observed caret suffix
-	// over this fallback, and an unknown IME keeps the conservative count.
-	exactRepeatedRieul := mode == inputModeHangul && trigger == "ff"
+	if mode == inputModeHangul && len(trigger) >= 2 && backspaces == len(trigger)+1 {
+		if rendered, ok := renderedDubeolsikShortcut(trigger); ok {
+			return min(len(rendered)+1, 20), false
+		}
+	}
+	// Preserve the existing conservative fallback for unfamiliar sequences
+	// or unknown IMEs. Korean IME Latin mode does not use this adjustment.
 	if output.GetTriggerEndsInLetter() &&
 		(mode == inputModeHangul || mode == inputModeUnknown) &&
-		!isIsolatedHangulDigitTrigger(trigger) && !exactRepeatedRieul {
+		!isIsolatedHangulDigitTrigger(trigger) {
 		backspaces--
 	}
 	return min(backspaces, 20), false
@@ -91,26 +94,63 @@ func confirmedLatinBackspaces(trigger string, textBeforeCaret []uint16, lineBrea
 	return count, true
 }
 
-// matchableHangulDigitTrigger only maps isolated Dubeolsik jamo separated by
-// digits. Consecutive letters can compose into syllables and are not guessed.
-func matchableHangulDigitTrigger(trigger string, suffix []uint16) bool {
-	if !isIsolatedHangulDigitTrigger(trigger) || len(suffix) != len(trigger) {
-		return false
-	}
-	keyToJamo := [...]rune{
-		'ㅁ', 'ㅠ', 'ㅊ', 'ㅇ', 'ㄷ', 'ㄹ', 'ㅎ', 'ㅗ', 'ㅑ', 'ㅓ', 'ㅏ', 'ㅣ', 'ㅡ',
-		'ㅜ', 'ㅐ', 'ㅔ', 'ㅂ', 'ㄱ', 'ㄴ', 'ㅅ', 'ㅕ', 'ㅍ', 'ㅈ', 'ㅌ', 'ㅛ', 'ㅋ',
-	}
-	for i := range len(trigger) {
-		want := uint16(trigger[i])
-		if trigger[i] >= 'a' && trigger[i] <= 'z' {
-			want = uint16(keyToJamo[trigger[i]-'a'])
+var dubeolsikKeyToJamo = [...]rune{
+	'ㅁ', 'ㅠ', 'ㅊ', 'ㅇ', 'ㄷ', 'ㄹ', 'ㅎ', 'ㅗ', 'ㅑ', 'ㅓ', 'ㅏ', 'ㅣ', 'ㅡ',
+	'ㅜ', 'ㅐ', 'ㅔ', 'ㅂ', 'ㄱ', 'ㄴ', 'ㅅ', 'ㅕ', 'ㅍ', 'ㅈ', 'ㅌ', 'ㅛ', 'ㅋ',
+}
+
+// These pairs can share one display character instead of staying two jamo.
+var dubeolsikJamoPairs = map[string]rune{
+	"ㄱㅅ": 'ㄳ', "ㄴㅈ": 'ㄵ', "ㄴㅎ": 'ㄶ', "ㄹㄱ": 'ㄺ', "ㄹㅁ": 'ㄻ',
+	"ㄹㅂ": 'ㄼ', "ㄹㅅ": 'ㄽ', "ㄹㅌ": 'ㄾ', "ㄹㅍ": 'ㄿ', "ㄹㅎ": 'ㅀ', "ㅂㅅ": 'ㅄ',
+	"ㅗㅏ": 'ㅘ', "ㅗㅐ": 'ㅙ', "ㅗㅣ": 'ㅚ', "ㅜㅓ": 'ㅝ', "ㅜㅔ": 'ㅞ', "ㅜㅣ": 'ㅟ', "ㅡㅣ": 'ㅢ',
+}
+
+// renderedDubeolsikShortcut recognizes one- and two-key Hangul groups
+// separated by digits. Longer composition chains can move a final consonant
+// to the next syllable; leave those on the legacy path instead of guessing.
+func renderedDubeolsikShortcut(trigger string) ([]rune, bool) {
+	const leading = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+	const vowels = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+
+	var rendered []rune
+	hasLetter := false
+	for i := 0; i < len(trigger); {
+		key := trigger[i]
+		switch {
+		case key >= '0' && key <= '9':
+			rendered = append(rendered, rune(key))
+			i++
+		case key >= 'a' && key <= 'z':
+			hasLetter = true
+			first := dubeolsikKeyToJamo[key-'a']
+			i++
+			if i == len(trigger) || trigger[i] < 'a' || trigger[i] > 'z' {
+				rendered = append(rendered, first)
+				continue
+			}
+			second := dubeolsikKeyToJamo[trigger[i]-'a']
+			i++
+			if i < len(trigger) && trigger[i] >= 'a' && trigger[i] <= 'z' {
+				return nil, false
+			}
+			l := slices.Index([]rune(leading), first)
+			v := slices.Index([]rune(vowels), second)
+			combined := dubeolsikJamoPairs[string([]rune{first, second})]
+			switch {
+			case l >= 0 && v >= 0:
+				// Unicode Hangul syllable with no final consonant.
+				rendered = append(rendered, rune(0xAC00+(l*21+v)*28))
+			case combined != 0:
+				rendered = append(rendered, combined)
+			default:
+				rendered = append(rendered, first, second)
+			}
+		default:
+			return nil, false
 		}
-		if suffix[i] != want {
-			return false
-		}
 	}
-	return true
+	return rendered, hasLetter
 }
 
 func isIsolatedHangulDigitTrigger(trigger string) bool {
@@ -135,18 +175,20 @@ func confirmedTriggerBackspaces(trigger string, textBeforeCaret []uint16, lineBr
 	if count, ok := confirmedLatinBackspaces(trigger, textBeforeCaret, lineBreakUnits); ok {
 		return count, true
 	}
-	if len(trigger) > len(textBeforeCaret) || lineBreakUnits < 0 || lineBreakUnits > 2 {
+	if lineBreakUnits < 0 || lineBreakUnits > 2 {
 		return 0, false
 	}
-	suffix := textBeforeCaret[len(textBeforeCaret)-len(trigger):]
-	// The Dubeolsik follow-up shortcut ff can appear as two separate ㄹ.
-	// Count an extra Backspace only for an observed line break; a blind
-	// adjustment could delete text before the shortcut in another control.
-	repeatedRieul := trigger == "ff" && suffix[0] == 'ㄹ' && suffix[1] == 'ㄹ'
-	if !repeatedRieul && !matchableHangulDigitTrigger(trigger, suffix) {
+	rendered, ok := renderedDubeolsikShortcut(trigger)
+	if !ok || len(rendered) > len(textBeforeCaret) {
 		return 0, false
 	}
-	count := len(trigger)
+	suffix := textBeforeCaret[len(textBeforeCaret)-len(rendered):]
+	for i, ch := range rendered {
+		if suffix[i] != uint16(ch) {
+			return 0, false
+		}
+	}
+	count := len(rendered)
 	if lineBreakUnits > 0 {
 		count++
 	}
