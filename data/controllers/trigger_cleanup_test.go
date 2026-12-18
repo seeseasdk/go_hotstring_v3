@@ -14,32 +14,31 @@ func TestTriggerCleanup(t *testing.T) {
 		mode         inputMode
 		number       bool
 		backspaces   int
-		addEnter     bool
 	}{
-		{"Hangul fa leaves the preceding text alone", "fa", inputModeHangul, false, 2, false},
-		{"Hangul ff, ㄹㄹ plus newline", "ff", inputModeHangul, false, 3, false},
-		{"Hangul fc, ㄹㅊ plus newline", "fc", inputModeHangul, false, 3, false},
-		{"Hangul fo, 래 plus newline", "fo", inputModeHangul, false, 2, false},
-		{"English fc unchanged", "fc", inputModeNonKoreanLayout, false, 3, true},
-		{"Hangul ff with numeric trigger still skips Enter", "ff", inputModeHangul, true, 2, false},
-		{"Unknown mode ff stays conservative", "ff", inputModeUnknown, false, 2, false},
-		{"English ff retains existing cleanup", "ff", inputModeNonKoreanLayout, false, 3, true},
-		{"Korean IME in Latin mode", "fa", inputModeKoreanLatin, false, 3, false},
-		{"IME unavailable falls back conservatively", "fa", inputModeUnknown, false, 2, false},
-		{"English fa", "fa", inputModeNonKoreanLayout, false, 3, true},
-		{"Hangul f5 keeps existing cleanup", "f5", inputModeHangul, false, 3, false},
-		{"English f5", "f5", inputModeNonKoreanLayout, false, 3, true},
-		{"Hangul Ctrl+7", "fa", inputModeHangul, true, 2, false},
-		{"English Ctrl+7", "fa", inputModeNonKoreanLayout, true, 2, false},
-		{"Unmatched input", "qqqq", inputModeHangul, false, 0, false},
+		{"Hangul fa leaves the preceding text alone", "fa", inputModeHangul, false, 2},
+		{"Hangul ff, ㄹㄹ plus newline", "ff", inputModeHangul, false, 3},
+		{"Hangul fc, ㄹㅊ plus newline", "fc", inputModeHangul, false, 3},
+		{"Hangul fo, 래 plus newline", "fo", inputModeHangul, false, 2},
+		{"English fc unchanged", "fc", inputModeNonKoreanLayout, false, 2},
+		{"Hangul ff with numeric trigger still skips Enter", "ff", inputModeHangul, true, 2},
+		{"Unknown mode ff stays conservative", "ff", inputModeUnknown, false, 2},
+		{"English ff deletes two without inserting Enter", "ff", inputModeNonKoreanLayout, false, 2},
+		{"Korean IME in Latin mode", "fa", inputModeKoreanLatin, false, 3},
+		{"IME unavailable falls back conservatively", "fa", inputModeUnknown, false, 2},
+		{"English fa", "fa", inputModeNonKoreanLayout, false, 2},
+		{"Hangul f5 keeps existing cleanup", "f5", inputModeHangul, false, 3},
+		{"English f5", "f5", inputModeNonKoreanLayout, false, 2},
+		{"Hangul Ctrl+7", "fa", inputModeHangul, true, 2},
+		{"English Ctrl+7", "fa", inputModeNonKoreanLayout, true, 2},
+		{"Unmatched input", "qqqq", inputModeHangul, false, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := NewHotstringController(NewChannelController())
 			c.buffer = tc.buffer
 			out := c.processBuffer(false, true, tc.number)
-			spaces, enter := triggerCleanup(out, tc.mode)
-			if spaces != tc.backspaces || enter != tc.addEnter {
-				t.Fatalf("cleanup = (%d backspaces, Enter %t); want (%d, %t)", spaces, enter, tc.backspaces, tc.addEnter)
+			spaces := triggerCleanup(out, tc.mode)
+			if spaces != tc.backspaces {
+				t.Fatalf("cleanup = %d backspaces; want %d", spaces, tc.backspaces)
 			}
 		})
 	}
@@ -48,12 +47,12 @@ func TestTriggerCleanup(t *testing.T) {
 func TestTriggerCleanupPreservesSafetyLimit(t *testing.T) {
 	out := models.NewOutputStuff(21, "", "", "", nil, "", "", "")
 	out.SetTriggerEndsInLetter(true)
-	got, _ := triggerCleanup(out, inputModeHangul)
+	got := triggerCleanup(out, inputModeHangul)
 	if got != 20 {
 		t.Fatalf("want 20 backspaces after Korean correction, got %d", got)
 	}
 	out.SetDeleteHostring(100)
-	got, _ = triggerCleanup(out, inputModeHangul)
+	got = triggerCleanup(out, inputModeHangul)
 	if got != 20 {
 		t.Fatalf("want a 20-backspace limit, got %d", got)
 	}
@@ -122,9 +121,9 @@ func TestMixedHangulFollowUpCleanup(t *testing.T) {
 		out.SetTriggerText(buffer)
 		out.SetTriggerEndsInLetter(true)
 		for _, mode := range []inputMode{inputModeHangul, inputModeUnknown} {
-			got, addEnter := triggerCleanup(out, mode)
-			if got != 4 || addEnter {
-				t.Fatalf("%q mode %v: got (%d, %t), want (4, false)", buffer, mode, got, addEnter)
+			got := triggerCleanup(out, mode)
+			if got != 4 {
+				t.Fatalf("%q mode %v: got %d, want 4", buffer, mode, got)
 			}
 		}
 	}
@@ -164,8 +163,8 @@ func TestFollowUpSixMonthsUsesFullMixedHangulCleanup(t *testing.T) {
 	if out.GetTriggerText() != "f6m" || !strings.Contains(out.GetSimpleText(), "f/u) ") {
 		t.Fatal("existing six-month trigger must still match")
 	}
-	if got, addEnter := triggerCleanup(out, inputModeHangul); got != 4 || addEnter {
-		t.Fatalf("got (%d, %t), want (4, false)", got, addEnter)
+	if got := triggerCleanup(out, inputModeHangul); got != 4 {
+		t.Fatalf("got %d, want 4", got)
 	}
 }
 
@@ -205,7 +204,7 @@ func TestRenderedDubeolsikShortcut(t *testing.T) {
 	}{
 		{"fa", "ㄻ"}, {"ff", "ㄹㄹ"}, {"fc", "ㄹㅊ"}, {"fo", "래"},
 		{"hk", "ㅘ"}, {"rk", "가"}, {"fc4fo", "ㄹㅊ4래"}, {"l4l", "ㅣ4ㅣ"},
-		{"rks", ""}, {"a/b", ""}, {"42", ""}, {"", ""},
+		{"rks", "간"}, {"rksk", "가나"}, {"rkfrk", "갈가"}, {"rkfr", "갉"}, {"a/b", ""}, {"42", ""}, {"", ""},
 	} {
 		got, ok := renderedDubeolsikShortcut(tc.keys)
 		if ok != (tc.want != "") || ok && string(got) != tc.want {

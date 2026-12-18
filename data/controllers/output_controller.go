@@ -47,21 +47,16 @@ func (c *OutputController) Start() {
 					robotgo.KeyToggle("ctrl", "up")
 					time.Sleep(10 * time.Millisecond)
 
-					deleteCount, addEnter := triggerCleanup(output, inputModeUnknown)
+					deleteCount := triggerCleanup(output, inputModeUnknown)
 					if !output.GetSkipTriggerEnter() {
 						if visibleCount, ok := observedTriggerCleanup(output.GetTriggerText()); ok {
-							deleteCount, addEnter = visibleCount, false
+							deleteCount = visibleCount
 							slog.Debug("[TRIGGER CLEANUP] confirmed text at caret", "backspaces", deleteCount)
 						} else {
 							mode := foregroundInputMode()
-							deleteCount, addEnter = triggerCleanup(output, mode)
-							slog.Debug("[TRIGGER CLEANUP] input-mode fallback", "mode", mode.String(), "backspaces", deleteCount, "add_enter", addEnter)
+							deleteCount = triggerCleanup(output, mode)
+							slog.Debug("[TRIGGER CLEANUP] input-mode fallback", "mode", mode.String(), "backspaces", deleteCount)
 						}
-					}
-
-					if addEnter {
-						robotgo.KeyTap("enter")
-						time.Sleep(10 * time.Millisecond)
 					}
 
 					for i := 0; i < deleteCount; i++ {
@@ -300,13 +295,13 @@ func (c *OutputController) Start() {
 				}
 
 				// Send reset signal to clear
-					c.cc.ResetChan <- true
+				c.cc.ResetChan <- true
 
-					continue
-				}
+				continue
+			}
 
-				// Fallback: unexpected object type
-				slog.Debug("OutputController received raw object", "object_type", fmt.Sprintf("%T", stuff.Object))
+			// Fallback: unexpected object type
+			slog.Debug("OutputController received raw object", "object_type", fmt.Sprintf("%T", stuff.Object))
 		}
 	}()
 }
