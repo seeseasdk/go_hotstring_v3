@@ -7,7 +7,7 @@ import (
 	"github.com/seeseasdk/go_hotstring_v3/data/models"
 )
 
-// followUpShortcut is a keyboard flush that supplies an exact calendar-day offset or a flexible date.
+// followUpShortcut is a keyboard flush that supplies a preset follow-up note or a calendar-day offset.
 type followUpShortcut struct {
 	days int
 }
@@ -24,10 +24,16 @@ func numberFollowUpShortcut(rawcode uint16) (followUpShortcut, bool) {
 }
 
 func (s followUpShortcut) value(today time.Time) string {
-	if s.days == 0 {
+	switch s.days {
+	case 0:
 		return "오실수 있는 날"
+	case 1:
+		return "전화예약"
+	case 2:
+		return "아프실때 재방문"
+	default:
+		return today.AddDate(0, 0, s.days).Format("2006-01-02")
 	}
-	return today.AddDate(0, 0, s.days).Format("2006-01-02")
 }
 
 // dispatch uses the clipboard path only when this keypress copied a selection

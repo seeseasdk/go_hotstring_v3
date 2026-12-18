@@ -17,6 +17,8 @@ func TestNumberedClipboardDispatch(t *testing.T) {
 	}{
 		{"clipboard seven days", withFollowUp, 7, true, true, true, false, "e) focus on A\n    radial on B\n    f/u) 2027-01-03"},
 		{"clipboard zero", withFollowUp, 0, true, true, true, false, "e) focus on A\n    radial on B\n    f/u) 오실수 있는 날"},
+		{"clipboard Ctrl+1", withFollowUp, 1, true, true, true, false, "e) focus on A\n    radial on B\n    f/u) 전화예약"},
+		{"clipboard Ctrl+2", withFollowUp, 2, true, true, true, false, "e) focus on A\n    radial on B\n    f/u) 아프실때 재방문"},
 		{"date before marker", "2026-12-20 f/u) \r\n", 7, true, true, true, false, "f/u) 2027-01-03"},
 		{"selection without follow-up", "e) focus on A\n    radial on B", 7, true, true, false, true, ""},
 		{"inline mention is not a follow-up field", "Note: f/u) was discussed", 7, true, true, false, true, ""},
